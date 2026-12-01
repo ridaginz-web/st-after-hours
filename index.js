@@ -36,7 +36,6 @@
 - Не добавляй пояснений или комментариев от лица ИИ внутри блока.
 - Выводи блок <AFTERHOURS> строго после завершения всех шагов размышлений, непосредственно перед художественным текстом поста.`;
 
-    // Старые английские промпты (v1 / v2) для безопасной авто-миграции без затирания кастомных промптов пользователя
     const LEGACY_PROMPT_MARKERS = [
         'You are AFTER HOURS, a compact universal roleplay state tracker.'
     ];
@@ -44,6 +43,7 @@
     const defaultSettings = {
         enabled: true,
         openLatest: false,
+        showAvatars: true,
         theme: 'moonlight',
         injectPrompt: false,
         promptPosition: 0, // 0 = IN_PROMPT (System Prompt), 1 = IN_CHAT (на глубине Depth)
@@ -76,7 +76,6 @@
 
         s.promptDepth = parseDepth(s.promptDepth, 2);
 
-        // Авто-обновление старого дефолтного английского промпта до v3 (русская версия)
         if ((s.promptVersion || 1) < PROMPT_VERSION) {
             const currentPrompt = String(s.promptText || '').trim();
             const isLegacyDefault = !currentPrompt || LEGACY_PROMPT_MARKERS.some(m => currentPrompt.includes(m));
@@ -104,6 +103,15 @@
             .replace(/"/g, '&quot;');
     }
 
+    function unescapeHtml(str) {
+        return String(str || '')
+            .replace(/&quot;/gi, '"')
+            .replace(/&#39;|&apos;/gi, "'")
+            .replace(/&lt;/gi, '<')
+            .replace(/&gt;/gi, '>')
+            .replace(/&amp;/gi, '&');
+    }
+
     const KV_LABEL_TRANSLATIONS = {
         'location': 'Локация',
         'place': 'Место',
@@ -127,6 +135,78 @@
         const trimmed = String(rawKey || '').trim();
         const lower = trimmed.toLowerCase();
         return KV_LABEL_TRANSLATIONS[lower] || trimmed;
+    }
+
+    function getInitial(name) {
+        const match = String(name || '').trim().match(/[\p{L}\p{N}]/u);
+        return match ? match[0].toUpperCase() : '✦';
+    }
+
+    function resolveAvatarUrl(charName) {
+        if (!charName) return null;
+        const norm = String(charName).trim().toLowerCase();
+        if (!norm || norm === 'персонаж' || norm === 'character') return null;
+
+        // 1. Поиск по отрендеренным сообщениям чата (поддерживает обычные чаты, группы и персоны юзера)
+        const mesNodes = document.querySelectorAll('#chat .mes[ch_name]');
+        for (let i = mesNodes.length - 1; i >= 0; i--) {
+            const node = mesNodes[i];
+            const chName = (node.getAttribute('ch_name') || '').trim().toLowerCase();
+            if (!chName) continue;
+            if (
+                chName === norm ||
+                chName.startsWith(norm + ' ') ||
+                norm.startsWith(chName + ' ')
+            ) {
+                const src = node.querySelector('.avatar img')?.getAttribute('src');
+                if (src) return src;
+            }
+        }
+
+        // 2. Фолбэк через контекст SillyTavern
+        const ctx = SillyTavern.getContext();
+        const name2 = String(ctx?.name2 || '').trim().toLowerCase();
+        if (name2 && (name2 === norm || name2.startsWith(norm + ' ') || norm.startsWith(name2 + ' '))) {
+            const charObj = ctx?.characters?.[ctx?.characterId];
+            if (charObj?.avatar) {
+                return `/characters/${encodeURIComponent(charObj.avatar)}`;
+            }
+        }
+
+        const name1 = String(ctx?.name1 || '').trim().toLowerCase();
+        if (name1 && (name1 === norm || name1.startsWith(norm + ' ') || norm.startsWith(name1 + ' '))) {
+            const userSrc = document.querySelector('#chat .mes[is_user="true"] .avatar img')?.getAttribute('src');
+            if (userSrc) return userSrc;
+        }
+
+        return null;
+    }
+
+    function buildAvatarHtml(name, showAvatars) {
+        if (!showAvatars) return '';
+        const initial = getInitial(name);
+        const url = resolveAvatarUrl(name);
+        if (url) {
+            return `<span class="ah-avatar">
+                <img class="ah-avatar-img" src="${escapeHtml(url)}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';">
+                <span class="ah-avatar-fallback" style="display:none;">${escapeHtml(initial)}</span>
+            </span>`;
+        }
+        return `<span class="ah-avatar"><span class="ah-avatar-fallback">${escapeHtml(initial)}</span></span>`;
+    }
+
+    function detectConnectionTone(text) {
+        const s = String(text || '').toLowerCase();
+        if (/(конфликт|напряж|злост|гнев|ревн|спор|вражд|опасн|угроз|соперн|искр|противостоян|conflict|tension|anger|jealous|danger|threat|rival)/i.test(s)) {
+            return { tone: 'tension', icon: '⚡' };
+        }
+        if (/(холод|отчужд|дистанц|недовер|страх|неловк|закрыт|осторожн|лед|лёд|cold|distan|distrust|awkward|fear)/i.test(s)) {
+            return { tone: 'cold', icon: '❄️' };
+        }
+        if (/(тепл|тёпл|нежн|романт|флирт|страст|влечен|любов|близост|довери|симпат|забот|привязан|warm|tender|romanc|flirt|passion|love|trust|affection)/i.test(s)) {
+            return { tone: 'warm', icon: '♡' };
+        }
+        return { tone: 'neutral', icon: '♡' };
     }
 
     function parsePipeFields(line) {
@@ -158,13 +238,15 @@
     }
 
     function parseAfterHours(rawInner) {
-        const cleaned = rawInner
-            .replace(/[«»“”„]/g, '"')
-            .replace(/<br\s*\/?>/gi, '\n')
-            .replace(/<\/div>\s*<div[^>]*class=["']?ah-body["']?[^>]*>/gi, '\n')
-            .replace(/<summary[^>]*>[\s\S]*?<\/summary>/gi, '\n[PRIVATE]\n')
-            .replace(/<details[^>]*class=["']?ah-private["']?[^>]*>/gi, '\n')
-            .replace(/<\/?(div|details|span|p)[^>]*>/gi, '\n');
+        const cleaned = unescapeHtml(
+            String(rawInner || '')
+                .replace(/[«»“”„]/g, '"')
+                .replace(/<br\s*\/?>/gi, '\n')
+                .replace(/<\/div>\s*<div[^>]*class=["']?ah-body["']?[^>]*>/gi, '\n')
+                .replace(/<summary[^>]*>[\s\S]*?<\/summary>/gi, '\n[PRIVATE]\n')
+                .replace(/<details[^>]*class=["']?ah-private["']?[^>]*>/gi, '\n')
+                .replace(/<\/?(div|details|span|p)[^>]*>/gi, '\n')
+        );
 
         const lines = cleaned.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         const sections = [];
@@ -173,7 +255,7 @@
         const matchers = [
             { type: 'scene', regex: /^(?:📍\s*)?(?:СЦЕНА|SCENE)$/i, title: '📍 СЦЕНА' },
             { type: 'characters', regex: /^(?:👤\s*)?(?:ПЕРСОНАЖИ|CHARACTERS)$/i, title: '👤 ПЕРСОНАЖИ' },
-            { type: 'connection', regex: /^(?:[♡❤️💞]\s*)?(?:СВЯЗЬ|СВЯЗИ|CONNECTION|CONNECTIONS)$/i, title: '♡ СВЯЗЬ' },
+            { type: 'connection', regex: /^(?:[♡❤️💞⚡]\s*)?(?:СВЯЗЬ|СВЯЗИ|CONNECTION|CONNECTIONS)$/i, title: '♡ СВЯЗЬ' },
             { type: 'timeline', regex: /^(?:[⌛⏳]\s*)?(?:ТАЙМЛАЙН|ХРОНИКА|СОБЫТИЯ|TIMELINE)$/i, title: '⌛ ТАЙМЛАЙН' },
             { type: 'atmosphere', regex: /^(?:[♫♪🌌]\s*)?(?:АТМОСФЕРА|ATMOSPHERE)$/i, title: '♫ АТМОСФЕРА' },
             {
@@ -198,42 +280,91 @@
         return sections;
     }
 
-    function buildAfterHoursHtml(rawInner, isOpen, isPrivateOpen = false) {
+    function sectionsToEditableText(rawInner) {
+        const sections = parseAfterHours(rawInner);
+        return sections
+            .filter(s => s.lines.length > 0)
+            .map(s => `${s.title}\n${s.lines.join('\n')}`)
+            .join('\n\n');
+    }
+
+    function editableTextToCanonicalHtml(editableText) {
+        const sections = parseAfterHours(editableText);
+        const out = [];
+        for (const sec of sections) {
+            if (!sec.lines.length) continue;
+            const body = sec.lines.map(l => escapeHtml(l)).join('<br>');
+            if (sec.type === 'private') {
+                out.push(`<details class="ah-private"><summary>🔒 ЛИЧНЫЙ ДОСТУП</summary><div class="ah-body">${body}</div></details>`);
+            } else {
+                out.push(`<div class="ah-section"><div class="ah-heading">${sec.title}</div><div class="ah-body">${body}</div></div>`);
+            }
+        }
+        return `<AFTERHOURS>\n${out.join('\n')}\n</AFTERHOURS>`;
+    }
+
+    function renderKvSection(sec, onMeta) {
+        let rowsHtml = '';
+        for (const line of sec.lines) {
+            const subParts = line.includes('|') ? line.split('|').map(s => s.trim()).filter(Boolean) : [line];
+            for (const sub of subParts) {
+                const idx = sub.indexOf(':');
+                const rawKey = idx !== -1 ? sub.slice(0, idx).trim() : '';
+                if (idx !== -1 && rawKey.length > 0 && rawKey.length <= 22 && !/[.!?]/.test(rawKey)) {
+                    const k = localizeKvLabel(rawKey);
+                    const v = sub.slice(idx + 1).trim();
+                    if (onMeta) onMeta(rawKey, v);
+                    rowsHtml += `<div class="ah-kv-row"><span class="ah-kv-label">${escapeHtml(k)}</span><span class="ah-kv-val">${escapeHtml(v)}</span></div>`;
+                } else {
+                    rowsHtml += `<div class="ah-kv-row"><span class="ah-kv-val">${escapeHtml(sub)}</span></div>`;
+                }
+            }
+        }
+        return `<div class="ah-section"><div class="ah-section-title">${sec.title}</div><div class="ah-card ah-card-fill">${rowsHtml}</div></div>`;
+    }
+
+    function buildAfterHoursHtml(rawInner, isOpen, isPrivateOpen = false, mesId = null) {
         const settings = getSettings();
         const theme = settings.theme || 'moonlight';
+        const showAvatars = settings.showAvatars !== false;
         const sections = parseAfterHours(rawInner);
-        const mainSections = sections.filter(s => s.type !== 'private');
-        const privateSections = sections.filter(s => s.type === 'private');
+        const mainSections = sections.filter(s => s.type !== 'private' && s.lines.length > 0);
+        const privateSections = sections.filter(s => s.type === 'private' && s.lines.length > 0);
 
-        let bodyHtml = '';
+        let locationPreview = '';
         let timePreview = '';
 
-        for (const sec of mainSections) {
-            if (!sec.lines.length) continue;
+        const sceneSections = mainSections.filter(s => s.type === 'scene');
+        const atmosphereSections = mainSections.filter(s => s.type === 'atmosphere');
+        const otherSections = mainSections.filter(s => s.type !== 'scene' && s.type !== 'atmosphere');
 
-            if (sec.type === 'scene' || sec.type === 'atmosphere') {
-                let rowsHtml = '';
-                for (const line of sec.lines) {
-                    const subParts = line.includes('|') ? line.split('|').map(s => s.trim()).filter(Boolean) : [line];
-                    for (const sub of subParts) {
-                        const idx = sub.indexOf(':');
-                        const rawKey = idx !== -1 ? sub.slice(0, idx).trim() : '';
-                        // Защита от двоеточий внутри обычных предложений (ключ должен быть коротким словом/словосочетанием)
-                        if (idx !== -1 && rawKey.length > 0 && rawKey.length <= 22 && !/[.!?]/.test(rawKey)) {
-                            const k = localizeKvLabel(rawKey);
-                            const v = sub.slice(idx + 1).trim();
-                            if (sec.type === 'scene' && /^(?:время|time)$/i.test(rawKey) && v) {
-                                const clockMatch = v.match(/\b\d{1,2}:\d{2}\b/);
-                                timePreview = clockMatch ? clockMatch[0] : (v.length <= 18 ? v : v.slice(0, 16) + '…');
-                            }
-                            rowsHtml += `<div class="ah-kv-row"><span class="ah-kv-label">${escapeHtml(k)}</span><span class="ah-kv-val">${escapeHtml(v)}</span></div>`;
-                        } else {
-                            rowsHtml += `<div class="ah-kv-row"><span class="ah-kv-val">${escapeHtml(sub)}</span></div>`;
-                        }
-                    }
+        // 1. Bento-сетка из Сцены и Атмосферы (2 колонки на ПК, 1 на мобильных)
+        const bentoBlocks = [];
+        for (const sec of sceneSections) {
+            bentoBlocks.push(renderKvSection(sec, (rawKey, v) => {
+                if (!v) return;
+                if (!locationPreview && /^(?:локация|место|location|place|setting)$/i.test(rawKey)) {
+                    const cleanLoc = v.split(/[|;—–]/)[0].trim();
+                    locationPreview = cleanLoc.length <= 22 ? cleanLoc : cleanLoc.slice(0, 20).trim() + '…';
                 }
-                bodyHtml += `<div class="ah-section"><div class="ah-section-title">${sec.title}</div><div class="ah-card">${rowsHtml}</div></div>`;
-            } else if (sec.type === 'characters') {
+                if (!timePreview && /^(?:время|time)$/i.test(rawKey)) {
+                    const clockMatch = v.match(/\b\d{1,2}:\d{2}\b/);
+                    timePreview = clockMatch ? clockMatch[0] : (v.length <= 16 ? v : v.slice(0, 14).trim() + '…');
+                }
+            }));
+        }
+        for (const sec of atmosphereSections) {
+            bentoBlocks.push(renderKvSection(sec, null));
+        }
+
+        let bodyHtml = '';
+        if (bentoBlocks.length > 0) {
+            bodyHtml += `<div class="ah-bento-grid">${bentoBlocks.join('')}</div>`;
+        }
+
+        // 2. Остальные секции (Персонажи, Связь, Таймлайн)
+        for (const sec of otherSections) {
+            if (sec.type === 'characters') {
                 let cardsHtml = '';
                 for (const line of sec.lines) {
                     const { fields, extras } = parsePipeFields(line);
@@ -247,7 +378,12 @@
                     if (state) pillsHtml += `<span class="ah-pill ah-pill-state">● ${escapeHtml(state)}</span>`;
 
                     cardsHtml += `<div class="ah-card">
-                        <div class="ah-char-header"><span class="ah-char-name">${escapeHtml(name)}</span></div>
+                        <div class="ah-char-header">
+                            <div class="ah-char-identity">
+                                ${buildAvatarHtml(name, showAvatars)}
+                                <span class="ah-char-name">${escapeHtml(name)}</span>
+                            </div>
+                        </div>
                         ${pillsHtml ? `<div class="ah-pills">${pillsHtml}</div>` : ''}
                         ${action ? `<div class="ah-char-action">${escapeHtml(action)}</div>` : ''}
                     </div>`;
@@ -259,8 +395,25 @@
                     const { fields, extras } = parsePipeFields(line);
                     const pair = pick(fields, ['пара', 'pair', 'связь', 'персонажи']);
                     const dyn = pick(fields, ['динамика', 'dynamic', 'статус', 'отношения']) || extras.join(' ');
-                    connHtml += `<div class="ah-card">
-                        ${pair ? `<div class="ah-pair-badge">${escapeHtml(pair)}</div>` : ''}
+                    const { tone, icon } = detectConnectionTone(dyn || line);
+
+                    const pairParts = pair
+                        ? pair.split(/\s*(?:↔|<->|⟷|—|–|\s-\s|\/|&|\+)\s*/).map(s => s.trim()).filter(Boolean)
+                        : [];
+
+                    let pairHtml = '';
+                    if (pairParts.length === 2) {
+                        pairHtml = `<div class="ah-pair-connector">
+                            <span class="ah-pair-node">${escapeHtml(pairParts[0])}</span>
+                            <span class="ah-pair-line"><span class="ah-pair-spark">${icon}</span></span>
+                            <span class="ah-pair-node">${escapeHtml(pairParts[1])}</span>
+                        </div>`;
+                    } else if (pair) {
+                        pairHtml = `<div class="ah-pair-badge">${icon} ${escapeHtml(pair)}</div>`;
+                    }
+
+                    connHtml += `<div class="ah-card ah-conn-card" data-ah-tone="${tone}">
+                        ${pairHtml}
                         ${dyn ? `<div class="ah-conn-dynamic">${escapeHtml(dyn)}</div>` : `<div class="ah-conn-dynamic">${escapeHtml(line)}</div>`}
                     </div>`;
                 }
@@ -274,8 +427,8 @@
             }
         }
 
+        // 3. Секретный блок ЛИЧНЫЙ ДОСТУП в стиле дневника
         for (const priv of privateSections) {
-            if (!priv.lines.length) continue;
             let privCards = '';
             for (const line of priv.lines) {
                 const { fields } = parsePipeFields(line);
@@ -284,53 +437,66 @@
                 const desires = pick(fields, ['желания', 'desires', 'желание', 'цель', 'хочет', 'мотив']);
 
                 if (name || thoughts || desires) {
-                    privCards += `<div class="ah-card">
-                        ${name ? `<div class="ah-char-name">${escapeHtml(name)}</div>` : ''}
-                        ${thoughts ? `<div class="ah-secret-row"><span class="ah-secret-tag">💭 Мысли:</span>${escapeHtml(thoughts)}</div>` : ''}
-                        ${desires ? `<div class="ah-secret-row"><span class="ah-secret-tag">💕 Желания:</span>${escapeHtml(desires)}</div>` : ''}
+                    privCards += `<div class="ah-card ah-secret-card">
+                        ${name ? `<div class="ah-char-identity">${buildAvatarHtml(name, showAvatars)}<span class="ah-char-name">${escapeHtml(name)}</span></div>` : ''}
+                        ${thoughts ? `<div class="ah-secret-quote ah-secret-thoughts"><span class="ah-secret-tag">💭 Мысли</span><div class="ah-secret-text">${escapeHtml(thoughts)}</div></div>` : ''}
+                        ${desires ? `<div class="ah-secret-quote ah-secret-desires"><span class="ah-secret-tag">💕 Желания</span><div class="ah-secret-text">${escapeHtml(desires)}</div></div>` : ''}
                     </div>`;
                 } else {
-                    privCards += `<div class="ah-card"><div class="ah-secret-row">${escapeHtml(line)}</div></div>`;
+                    privCards += `<div class="ah-card ah-secret-card"><div class="ah-secret-quote"><div class="ah-secret-text">${escapeHtml(line)}</div></div></div>`;
                 }
             }
 
             bodyHtml += `<details class="ah-private"${isPrivateOpen ? ' open' : ''}>
                 <summary class="ah-private-summary">
-                    <span><span class="ah-lock-closed">🔒</span><span class="ah-lock-open">🔓</span> ЛИЧНЫЙ ДОСТУП</span>
+                    <span class="ah-private-title"><span class="ah-lock-closed">🔒</span><span class="ah-lock-open">🔓</span> ЛИЧНЫЙ ДОСТУП</span>
                     <span class="ah-chevron">⌄</span>
                 </summary>
                 <div class="ah-private-body">${privCards}</div>
             </details>`;
         }
 
-        return `<details class="ah-root" data-ah-theme="${escapeHtml(theme)}"${isOpen ? ' open' : ''}>
+        // 4. Инлайн-редактор карточки (по кнопке ✎)
+        const editableText = sectionsToEditableText(rawInner);
+        const editorHtml = mesId !== null ? `
+            <div class="ah-editor-panel" style="display:none;">
+                <div class="ah-editor-header">✎ Быстрое редактирование статуса</div>
+                <textarea class="ah-editor-textarea" rows="7" spellcheck="false">${escapeHtml(editableText)}</textarea>
+                <div class="ah-editor-actions">
+                    <button type="button" class="ah-btn ah-editor-cancel">Отмена</button>
+                    <button type="button" class="ah-btn ah-btn-primary ah-editor-save">Сохранить</button>
+                </div>
+            </div>` : '';
+
+        return `<details class="ah-root" data-ah-theme="${escapeHtml(theme)}"${mesId !== null ? ` data-ah-mesid="${mesId}"` : ''}${isOpen ? ' open' : ''}>
             <summary class="ah-summary">
                 <span class="ah-title-left"><span class="ah-moon">☾</span> AFTER HOURS</span>
                 <span class="ah-status-right">
-                    ${timePreview ? `<span class="ah-time-preview">${escapeHtml(timePreview)}</span>` : ''}
+                    ${locationPreview ? `<span class="ah-meta-chip ah-loc-preview" title="${escapeHtml(locationPreview)}">📍 ${escapeHtml(locationPreview)}</span>` : ''}
+                    ${timePreview ? `<span class="ah-meta-chip ah-time-preview">${escapeHtml(timePreview)}</span>` : ''}
+                    ${mesId !== null ? `<button type="button" class="ah-edit-btn" title="Быстрое редактирование блока">✎</button>` : ''}
                     <span class="ah-pulse-dot"></span>
-                    <span>СТАТУС</span>
+                    <span class="ah-status-label">СТАТУС</span>
                     <span class="ah-chevron">⌄</span>
                 </span>
             </summary>
             <div class="ah-divider"></div>
-            <div class="ah-content">${bodyHtml}</div>
+            <div class="ah-content">
+                ${editorHtml}
+                <div class="ah-sections-wrap">${bodyHtml}</div>
+            </div>
         </details>`;
     }
 
     function stripThinkingForExtraction(raw) {
         return String(raw || '')
-            // Срезаем всё до последнего закрывающего </think>, чтобы не парсить черновики внутри мыслей
             .replace(/^[\s\S]*<\/(?:think|thinking|thought)>\s*/i, '')
-            // Срезаем парные блоки <think>...</think>
             .replace(/<(?:think|thinking|thought)>[\s\S]*?<\/(?:think|thinking|thought)>\s*/gi, '')
-            // Срезаем только явные англоязычные CoT-шаги в самом начале сообщения перед <AFTERHOURS>, не трогая обычный текст
             .replace(/^\s*(?:#+\s*)?1\.\s*Input\s*&\s*Anchor[\s\S]*?(?=<AFTERHOURS>)/i, '');
     }
 
     function stripAfterHoursFromRawMessage(raw) {
         const text = String(raw || '');
-        // Не вырезаем <AFTERHOURS> внутри <think>...</think>, удаляем только реальный блок в видимой части ответа
         const thinkCloseRegex = /<\/(?:think|thinking|thought)>/gi;
         let lastThinkEnd = 0;
         let m;
@@ -341,13 +507,34 @@
         const head = text.slice(0, lastThinkEnd);
         let tail = text.slice(lastThinkEnd);
 
-        // Удаляем закрытые блоки <AFTERHOURS>...</AFTERHOURS> и возможный незакрытый хвост при стриминге
         tail = tail
             .replace(/^\s*(?:#+\s*)?1\.\s*Input\s*&\s*Anchor[\s\S]*?(?=<AFTERHOURS>)/i, '')
             .replace(/<AFTERHOURS>[\s\S]*?<\/AFTERHOURS>\s*/gi, '')
             .replace(/<AFTERHOURS>[\s\S]*$/i, '');
 
         return head + tail;
+    }
+
+    function replaceAfterHoursInRawMessage(raw, newBlockHtml) {
+        const text = String(raw || '');
+        const thinkCloseRegex = /<\/(?:think|thinking|thought)>/gi;
+        let lastThinkEnd = 0;
+        let m;
+        while ((m = thinkCloseRegex.exec(text)) !== null) {
+            lastThinkEnd = m.index + m[0].length;
+        }
+
+        const head = text.slice(0, lastThinkEnd);
+        const tail = text.slice(lastThinkEnd);
+
+        const matches = [...tail.matchAll(/<AFTERHOURS>[\s\S]*?<\/AFTERHOURS>/gi)];
+        if (!matches.length) {
+            return head + newBlockHtml + '\n\n' + tail.trimStart();
+        }
+        const lastMatch = matches[matches.length - 1];
+        const startIdx = lastMatch.index;
+        const endIdx = startIdx + lastMatch[0].length;
+        return head + tail.slice(0, startIdx) + newBlockHtml + tail.slice(endIdx);
     }
 
     function extractRealAfterHours(cleanedText) {
@@ -358,7 +545,6 @@
     }
 
     function removeRawAfterHoursFromDom(mesEl) {
-        // На случай если ST отрендерил сырой <AFTERHOURS> или <div class="ah-section"> напрямую в DOM
         mesEl.querySelectorAll('afterhours').forEach(el => el.remove());
     }
 
@@ -383,7 +569,6 @@
         const wasRootOpen = existingRoot ? existingRoot.hasAttribute('open') : null;
         const wasPrivOpen = existingRoot?.querySelector('.ah-private')?.hasAttribute('open') || false;
 
-        // Если рендер выключен — убираем карточку и оставляем чистый отформатированный пост (с сохранением <think> блока ST)
         if (!settings.enabled) {
             if (existingRoot) {
                 existingRoot.remove();
@@ -401,7 +586,6 @@
             return;
         }
 
-        // Пока идёт стриминг незакрытого <AFTERHOURS>, прячем сырой тег из видимого текста
         if (ahInner === null) {
             if (hasStreamingOpenTag && typeof ctx.messageFormatting === 'function') {
                 const cleanRaw = stripAfterHoursFromRawMessage(rawMes);
@@ -418,7 +602,7 @@
 
         const isLatest = id === ctx.chat.length - 1;
         const shouldOpenRoot = wasRootOpen !== null ? wasRootOpen : Boolean(settings.openLatest && isLatest);
-        const ahHtml = buildAfterHoursHtml(ahInner, shouldOpenRoot, wasPrivOpen);
+        const ahHtml = buildAfterHoursHtml(ahInner, shouldOpenRoot, wasPrivOpen, id);
 
         if (typeof ctx.messageFormatting === 'function') {
             const cleanRaw = stripAfterHoursFromRawMessage(rawMes);
@@ -453,14 +637,72 @@
         });
     }
 
+    function bindCardInteractions() {
+        if (window.__ahInteractionsBound) return;
+        window.__ahInteractionsBound = true;
+
+        document.addEventListener('click', (e) => {
+            const editBtn = e.target.closest('.ah-edit-btn');
+            if (editBtn) {
+                e.preventDefault();
+                e.stopPropagation();
+                const root = editBtn.closest('.ah-root');
+                if (!root) return;
+                if (!root.hasAttribute('open')) root.setAttribute('open', '');
+                const panel = root.querySelector('.ah-editor-panel');
+                const sectionsWrap = root.querySelector('.ah-sections-wrap');
+                if (panel && sectionsWrap) {
+                    const isHidden = panel.style.display === 'none';
+                    panel.style.display = isHidden ? 'flex' : 'none';
+                    sectionsWrap.style.display = isHidden ? 'none' : '';
+                    if (isHidden) {
+                        panel.querySelector('.ah-editor-textarea')?.focus();
+                    }
+                }
+                return;
+            }
+
+            const cancelBtn = e.target.closest('.ah-editor-cancel');
+            if (cancelBtn) {
+                e.preventDefault();
+                const root = cancelBtn.closest('.ah-root');
+                if (!root) return;
+                const panel = root.querySelector('.ah-editor-panel');
+                const sectionsWrap = root.querySelector('.ah-sections-wrap');
+                if (panel) panel.style.display = 'none';
+                if (sectionsWrap) sectionsWrap.style.display = '';
+                return;
+            }
+
+            const saveBtn = e.target.closest('.ah-editor-save');
+            if (saveBtn) {
+                e.preventDefault();
+                const root = saveBtn.closest('.ah-root');
+                if (!root) return;
+                const mesId = Number(root.getAttribute('data-ah-mesid'));
+                const textarea = root.querySelector('.ah-editor-textarea');
+                const ctx = SillyTavern.getContext();
+                if (Number.isNaN(mesId) || !textarea || !ctx.chat?.[mesId]) return;
+
+                const newBlock = editableTextToCanonicalHtml(textarea.value);
+                ctx.chat[mesId].mes = replaceAfterHoursInRawMessage(ctx.chat[mesId].mes, newBlock);
+                if (typeof ctx.saveChatDebounced === 'function') {
+                    ctx.saveChatDebounced();
+                } else if (typeof ctx.saveChatConditional === 'function') {
+                    ctx.saveChatConditional();
+                }
+                processMessage(mesId);
+            }
+        });
+    }
+
     function syncExtensionPrompt() {
         const ctx = SillyTavern.getContext();
         if (typeof ctx.setExtensionPrompt !== 'function') return;
         const settings = getSettings();
         if (settings.injectPrompt && settings.promptText.trim()) {
-            const pos = Number(settings.promptPosition) === 1 ? 1 : 0; // 0 = IN_PROMPT, 1 = IN_CHAT
+            const pos = Number(settings.promptPosition) === 1 ? 1 : 0;
             const depth = parseDepth(settings.promptDepth, 2);
-            // Передаём role = 0 (SYSTEM), чтобы инжект работал предсказуемо в Chat Completion
             ctx.setExtensionPrompt(
                 PROMPT_KEY,
                 settings.promptText.trim(),
@@ -484,7 +726,7 @@
         const html = `
         <div id="ah_settings_block" class="inline-drawer">
             <div class="inline-drawer-toggle inline-drawer-header">
-                <b>☾ AFTER HOURS — Core v4</b>
+                <b>☾ AFTER HOURS — Core v4.1</b>
                 <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
             </div>
             <div class="inline-drawer-content">
@@ -495,6 +737,10 @@
                 <label class="checkbox_label" style="margin-top:6px;">
                     <input id="ah_open_latest" type="checkbox" ${settings.openLatest ? 'checked' : ''}>
                     <span>Раскрывать блок в последнем сообщении</span>
+                </label>
+                <label class="checkbox_label" style="margin-top:6px;">
+                    <input id="ah_show_avatars" type="checkbox" ${settings.showAvatars !== false ? 'checked' : ''}>
+                    <span>Показывать мини-аватарки персонажей</span>
                 </label>
                 <div style="margin-top:8px;">
                     <small>Цветовая тема стекла: </small>
@@ -538,6 +784,11 @@
         });
         document.getElementById('ah_open_latest')?.addEventListener('change', (e) => {
             settings.openLatest = e.target.checked;
+            ctx.saveSettingsDebounced?.();
+            processAllMessages();
+        });
+        document.getElementById('ah_show_avatars')?.addEventListener('change', (e) => {
+            settings.showAvatars = e.target.checked;
             ctx.saveSettingsDebounced?.();
             processAllMessages();
         });
@@ -587,6 +838,7 @@
         const { eventSource, event_types } = ctx;
 
         mountSettingsUi();
+        bindCardInteractions();
         syncExtensionPrompt();
         setTimeout(processAllMessages, 500);
 
