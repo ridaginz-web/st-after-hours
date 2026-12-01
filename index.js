@@ -1,67 +1,97 @@
 (() => {
     const EXT_ID = 'st_after_hours';
     const PROMPT_KEY = 'after_hours_core_v4';
-    const PROMPT_VERSION = 2;
+    const PROMPT_VERSION = 3;
 
-    const DEFAULT_PROMPT = `[AFTER HOURS — MODULE SPECIFICATION]
-You are AFTER HOURS, a compact universal roleplay state tracker.
+    const DEFAULT_PROMPT = `[AFTER HOURS — СПЕЦИФИКАЦИЯ МОДУЛЯ]
+Ты — AFTER HOURS, компактный универсальный трекер состояния ролевой игры.
 
-CRITICAL ORDER OF EXECUTION:
-1. If reasoning / Chain-of-Thought is active (e.g., <think>...</think> or numbered analysis steps like "1. Input & Anchor", "2. Database & Continuity", "3. Settings & Fixes", "4. Style & Modules"), you MUST complete all thinking steps and close </think> FIRST.
-2. NEVER output <AFTERHOURS> before or inside your thinking block.
-3. Immediately AFTER closing </think>, at the start of the visible roleplay message, output exactly one <AFTERHOURS> block, then continue with the roleplay prose.
+КРИТИЧЕСКИЙ ПОРЯДОК ВЫПОЛНЕНИЯ:
+1. Если активен блок размышлений / Chain-of-Thought (например, <think>...</think> или нумерованные шаги анализа), ты ОБЯЗАН полностью завершить все размышления и закрыть тег </think> ПЕРВЫМ ДЕЛОМ.
+2. НИКОГДА не выводи <AFTERHOURS> до или внутри блока размышлений <think>.
+3. Сразу ПОСЛЕ закрытия </think>, в самом начале видимого ролевого ответа, выведи ровно один блок <AFTERHOURS>, а затем продолжай обычный текст ролевого поста.
 
 <AFTERHOURS>
-<div class="ah-section"><div class="ah-heading">📍 SCENE</div><div class="ah-body">Location: ...<br>Time: ...</div></div>
-<div class="ah-section"><div class="ah-heading">👤 CHARACTERS</div><div class="ah-body">Name: ... | Action: ... | Emotion: ... | State: ...</div></div>
-<div class="ah-section"><div class="ah-heading">♡ CONNECTION</div><div class="ah-body">Pair: ... ↔ ... | Dynamic: ...</div></div>
-<div class="ah-section"><div class="ah-heading">⌛ TIMELINE</div><div class="ah-body">Recent significant events</div></div>
-<div class="ah-section"><div class="ah-heading">♫ ATMOSPHERE</div><div class="ah-body">Mood: ... | Sound: ...</div></div>
-<details class="ah-private"><summary>🔒 PRIVATE ACCESS</summary><div class="ah-body">Character: ... | Thoughts: ... | Desires: ...</div></details>
+<div class="ah-section"><div class="ah-heading">📍 СЦЕНА</div><div class="ah-body">Локация: ...<br>Время: ...</div></div>
+<div class="ah-section"><div class="ah-heading">👤 ПЕРСОНАЖИ</div><div class="ah-body">Имя: ... | Действие: ... | Эмоция: ... | Состояние: ...</div></div>
+<div class="ah-section"><div class="ah-heading">♡ СВЯЗЬ</div><div class="ah-body">Пара: ... ↔ ... | Динамика: ...</div></div>
+<div class="ah-section"><div class="ah-heading">⌛ ТАЙМЛАЙН</div><div class="ah-body">Недавние значимые события</div></div>
+<div class="ah-section"><div class="ah-heading">♫ АТМОСФЕРА</div><div class="ah-body">Настроение: ... | Звуки: ...</div></div>
+<details class="ah-private"><summary>🔒 ЛИЧНЫЙ ДОСТУП</summary><div class="ah-body">Персонаж: ... | Мысли: ... | Желания: ...</div></details>
 </AFTERHOURS>
 
-RULES
-- Adapt to any roleplay, characters, identities, and settings.
-- Include only important characters and relevant current information.
-- Never invent the user's character's actions, appearance, thoughts, emotions, intentions, dialogue, or physical state. Use only facts explicitly established by the user.
-- Preserve continuity. Update only what changes.
-- Never invent facts. Omit uncertain or irrelevant information.
-- Keep the block compact, ideally 150–250 tokens or fewer.
-- Timeline: maximum 3 significant recent events.
-- Omit empty sections entirely. Never use placeholders or repeat unchanged information.
-- PRIVATE contains relevant thoughts and desires of AI-controlled characters only. Never include the user's private thoughts.
-- Use the exact HTML structure and class names shown above. Keep all HTML tags properly closed.
-- Use <br> for line breaks. No Markdown, asterisks, backticks, or code fences inside the block.
-- Do not add explanations or commentary inside the block.
-- Output the <AFTERHOURS> block only after all thinking/reasoning steps are finished, right before the roleplay prose.`;
+ПРАВИЛА:
+- ЯЗЫК: Всегда пиши ВСЕ значения полей, описания, действия, эмоции, события, мысли, желания и сам ролевой пост строго на РУССКОМ языке (или на языке текущего диалога с пользователем, если ролевая явно ведётся на другом языке). Никогда самопроизвольно не переходи на английский.
+- Адаптируйся к любому сеттингу, жанру и персонажам.
+- Включай только важных присутствующих персонажей и актуальную информацию текущей сцены.
+- Никогда не придумывай действия, внешность, мысли, эмоции, намерения, реплики или физическое состояние персонажа пользователя. Используй только факты, явно установленные пользователем.
+- Сохраняй преемственность сцены. Обновляй только то, что изменилось.
+- Не выдумывай факты. Опускай неясную или нерелевантную информацию.
+- Держи блок компактным — в идеале 150–250 токенов или меньше.
+- Таймлайн: максимум 3 значимых недавних события.
+- Полностью пропускай пустые секции. Никогда не оставляй заглушки («...», «Н/Д») и не дублируй неизменившуюся воду.
+- Секция ЛИЧНЫЙ ДОСТУП содержит актуальные скрытые мысли и желания только персонажей под управлением ИИ. Никогда не пиши туда мысли персонажа пользователя.
+- Используй точную HTML-структуру и классы, показанные выше. Все HTML-теги должны быть корректно закрыты.
+- Используй <br> для переноса строк внутри секций. Никакого Markdown, звёздочек, обратных кавычек или блоков кода внутри <AFTERHOURS>.
+- Не добавляй пояснений или комментариев от лица ИИ внутри блока.
+- Выводи блок <AFTERHOURS> строго после завершения всех шагов размышлений, непосредственно перед художественным текстом поста.`;
+
+    // Старые английские промпты (v1 / v2) для безопасной авто-миграции без затирания кастомных промптов пользователя
+    const LEGACY_PROMPT_MARKERS = [
+        'You are AFTER HOURS, a compact universal roleplay state tracker.'
+    ];
 
     const defaultSettings = {
         enabled: true,
         openLatest: false,
         theme: 'moonlight',
         injectPrompt: false,
-        promptPosition: 0, // 0 = IN_PROMPT (System Prompt, как тоггл в пресете), 1 = IN_CHAT (на глубине Depth)
+        promptPosition: 0, // 0 = IN_PROMPT (System Prompt), 1 = IN_CHAT (на глубине Depth)
         promptDepth: 2,
         promptVersion: PROMPT_VERSION,
         promptText: DEFAULT_PROMPT
     };
 
+    function parseDepth(val, fallback = 2) {
+        const n = Number(val);
+        return Number.isFinite(n) && n >= 0 ? Math.min(20, Math.floor(n)) : fallback;
+    }
+
     function getSettings() {
         const ctx = SillyTavern.getContext();
+        let changed = false;
+
         if (!ctx.extensionSettings[EXT_ID]) {
             ctx.extensionSettings[EXT_ID] = Object.assign({}, defaultSettings);
+            changed = true;
         }
+
         const s = ctx.extensionSettings[EXT_ID];
         for (const k of Object.keys(defaultSettings)) {
             if (s[k] === undefined) {
                 s[k] = defaultSettings[k];
+                changed = true;
             }
         }
-        // Авто-обновление старого текста промпта до v2 (с защитой думалки)
+
+        s.promptDepth = parseDepth(s.promptDepth, 2);
+
+        // Авто-обновление старого дефолтного английского промпта до v3 (русская версия)
         if ((s.promptVersion || 1) < PROMPT_VERSION) {
-            s.promptText = DEFAULT_PROMPT;
-            s.promptPosition = 0;
+            const currentPrompt = String(s.promptText || '').trim();
+            const isLegacyDefault = !currentPrompt || LEGACY_PROMPT_MARKERS.some(m => currentPrompt.includes(m));
+            if (isLegacyDefault) {
+                s.promptText = DEFAULT_PROMPT;
+            }
+            if (s.promptPosition === undefined) {
+                s.promptPosition = 0;
+            }
             s.promptVersion = PROMPT_VERSION;
+            changed = true;
+        }
+
+        if (changed) {
+            ctx.saveSettingsDebounced?.();
         }
         return s;
     }
@@ -74,6 +104,31 @@ RULES
             .replace(/"/g, '&quot;');
     }
 
+    const KV_LABEL_TRANSLATIONS = {
+        'location': 'Локация',
+        'place': 'Место',
+        'setting': 'Место',
+        'time': 'Время',
+        'date': 'Дата',
+        'weather': 'Погода',
+        'mood': 'Настроение',
+        'tone': 'Тон',
+        'vibe': 'Атмосфера',
+        'sound': 'Звуки',
+        'sounds': 'Звуки',
+        'audio': 'Звуки',
+        'scent': 'Запахи',
+        'smell': 'Запахи',
+        'lighting': 'Свет',
+        'light': 'Свет'
+    };
+
+    function localizeKvLabel(rawKey) {
+        const trimmed = String(rawKey || '').trim();
+        const lower = trimmed.toLowerCase();
+        return KV_LABEL_TRANSLATIONS[lower] || trimmed;
+    }
+
     function parsePipeFields(line) {
         const parts = line.split('|').map(s => s.trim()).filter(Boolean);
         const fields = {};
@@ -83,7 +138,11 @@ RULES
             if (idx !== -1) {
                 const key = part.slice(0, idx).trim().toLowerCase();
                 const val = part.slice(idx + 1).trim();
-                fields[key] = val;
+                if (key && key.length <= 24) {
+                    fields[key] = val;
+                } else {
+                    extras.push(part);
+                }
             } else {
                 extras.push(part);
             }
@@ -114,10 +173,14 @@ RULES
         const matchers = [
             { type: 'scene', regex: /^(?:📍\s*)?(?:СЦЕНА|SCENE)$/i, title: '📍 СЦЕНА' },
             { type: 'characters', regex: /^(?:👤\s*)?(?:ПЕРСОНАЖИ|CHARACTERS)$/i, title: '👤 ПЕРСОНАЖИ' },
-            { type: 'connection', regex: /^(?:[♡❤️🤍]\s*)?(?:СВЯЗЬ|СВЯЗИ|CONNECTION|CONNECTIONS)$/i, title: '♡ СВЯЗЬ' },
+            { type: 'connection', regex: /^(?:[♡❤️💞]\s*)?(?:СВЯЗЬ|СВЯЗИ|CONNECTION|CONNECTIONS)$/i, title: '♡ СВЯЗЬ' },
             { type: 'timeline', regex: /^(?:[⌛⏳]\s*)?(?:ТАЙМЛАЙН|ХРОНИКА|СОБЫТИЯ|TIMELINE)$/i, title: '⌛ ТАЙМЛАЙН' },
-            { type: 'atmosphere', regex: /^(?:[♫♪🎵]\s*)?(?:АТМОСФЕРА|ATMOSPHERE)$/i, title: '♫ АТМОСФЕРА' },
-            { type: 'private', regex: /^(?:\[PRIVATE\]|🔒\s*PRIVATE(?:\s*ACCESS)?|🔒\s*ПРИВАТ(?:НО)?)$/i, title: '🔒 PRIVATE ACCESS' }
+            { type: 'atmosphere', regex: /^(?:[♫♪🌌]\s*)?(?:АТМОСФЕРА|ATMOSPHERE)$/i, title: '♫ АТМОСФЕРА' },
+            {
+                type: 'private',
+                regex: /^(?:\[PRIVATE\]|🔒\s*PRIVATE(?:\s*ACCESS)?|🔒?\s*ЛИЧНЫЙ\s*ДОСТУП|🔒\s*ПРИВАТ(?:НО|НЫЙ\s*ДОСТУП)?)$/i,
+                title: '🔒 ЛИЧНЫЙ ДОСТУП'
+            }
         ];
 
         for (const line of lines) {
@@ -135,7 +198,7 @@ RULES
         return sections;
     }
 
-    function buildAfterHoursHtml(rawInner, isOpen) {
+    function buildAfterHoursHtml(rawInner, isOpen, isPrivateOpen = false) {
         const settings = getSettings();
         const theme = settings.theme || 'moonlight';
         const sections = parseAfterHours(rawInner);
@@ -151,13 +214,15 @@ RULES
             if (sec.type === 'scene' || sec.type === 'atmosphere') {
                 let rowsHtml = '';
                 for (const line of sec.lines) {
-                    const subParts = line.includes('|') ? line.split('|').map(s => s.trim()) : [line];
+                    const subParts = line.includes('|') ? line.split('|').map(s => s.trim()).filter(Boolean) : [line];
                     for (const sub of subParts) {
                         const idx = sub.indexOf(':');
-                        if (idx !== -1) {
-                            const k = sub.slice(0, idx).trim();
+                        const rawKey = idx !== -1 ? sub.slice(0, idx).trim() : '';
+                        // Защита от двоеточий внутри обычных предложений (ключ должен быть коротким словом/словосочетанием)
+                        if (idx !== -1 && rawKey.length > 0 && rawKey.length <= 22 && !/[.!?]/.test(rawKey)) {
+                            const k = localizeKvLabel(rawKey);
                             const v = sub.slice(idx + 1).trim();
-                            if (sec.type === 'scene' && /^(?:время|time)$/i.test(k) && v) {
+                            if (sec.type === 'scene' && /^(?:время|time)$/i.test(rawKey) && v) {
                                 const clockMatch = v.match(/\b\d{1,2}:\d{2}\b/);
                                 timePreview = clockMatch ? clockMatch[0] : (v.length <= 18 ? v : v.slice(0, 16) + '…');
                             }
@@ -173,9 +238,9 @@ RULES
                 for (const line of sec.lines) {
                     const { fields, extras } = parsePipeFields(line);
                     const name = pick(fields, ['имя', 'name', 'персонаж', 'character']) || extras[0] || 'Персонаж';
-                    const action = pick(fields, ['действие', 'action', 'действия']);
+                    const action = pick(fields, ['действие', 'action', 'действия', 'занятие']);
                     const emotion = pick(fields, ['эмоция', 'эмоции', 'emotion', 'emotions', 'настроение']);
-                    const state = pick(fields, ['состояние', 'state', 'status', 'вид']);
+                    const state = pick(fields, ['состояние', 'state', 'status', 'вид', 'статус']);
 
                     let pillsHtml = '';
                     if (emotion) pillsHtml += `<span class="ah-pill ah-pill-emotion">✦ ${escapeHtml(emotion)}</span>`;
@@ -216,22 +281,22 @@ RULES
                 const { fields } = parsePipeFields(line);
                 const name = pick(fields, ['персонаж', 'character', 'имя', 'name']);
                 const thoughts = pick(fields, ['мысли', 'thoughts', 'думает']);
-                const desires = pick(fields, ['желания', 'desires', 'цель', 'хочет', 'мотив']);
+                const desires = pick(fields, ['желания', 'desires', 'желание', 'цель', 'хочет', 'мотив']);
 
                 if (name || thoughts || desires) {
                     privCards += `<div class="ah-card">
                         ${name ? `<div class="ah-char-name">${escapeHtml(name)}</div>` : ''}
                         ${thoughts ? `<div class="ah-secret-row"><span class="ah-secret-tag">💭 Мысли:</span>${escapeHtml(thoughts)}</div>` : ''}
-                        ${desires ? `<div class="ah-secret-row"><span class="ah-secret-tag">🔥 Желания:</span>${escapeHtml(desires)}</div>` : ''}
+                        ${desires ? `<div class="ah-secret-row"><span class="ah-secret-tag">💕 Желания:</span>${escapeHtml(desires)}</div>` : ''}
                     </div>`;
                 } else {
                     privCards += `<div class="ah-card"><div class="ah-secret-row">${escapeHtml(line)}</div></div>`;
                 }
             }
 
-            bodyHtml += `<details class="ah-private">
+            bodyHtml += `<details class="ah-private"${isPrivateOpen ? ' open' : ''}>
                 <summary class="ah-private-summary">
-                    <span><span class="ah-lock-closed">🔒</span><span class="ah-lock-open">🔓</span> PRIVATE ACCESS</span>
+                    <span><span class="ah-lock-closed">🔒</span><span class="ah-lock-open">🔓</span> ЛИЧНЫЙ ДОСТУП</span>
                     <span class="ah-chevron">⌄</span>
                 </summary>
                 <div class="ah-private-body">${privCards}</div>
@@ -244,7 +309,7 @@ RULES
                 <span class="ah-status-right">
                     ${timePreview ? `<span class="ah-time-preview">${escapeHtml(timePreview)}</span>` : ''}
                     <span class="ah-pulse-dot"></span>
-                    <span>STATUS</span>
+                    <span>СТАТУС</span>
                     <span class="ah-chevron">⌄</span>
                 </span>
             </summary>
@@ -253,49 +318,80 @@ RULES
         </details>`;
     }
 
-    function stripThinking(raw) {
+    function stripThinkingForExtraction(raw) {
         return String(raw || '')
-            // Срезаем всё до последнего закрывающего </think>, даже если открывающий <think> был проглочен
+            // Срезаем всё до последнего закрывающего </think>, чтобы не парсить черновики внутри мыслей
             .replace(/^[\s\S]*<\/(?:think|thinking|thought)>\s*/i, '')
-            // Срезаем любые оставшиеся парные блоки <think>...</think>
+            // Срезаем парные блоки <think>...</think>
             .replace(/<(?:think|thinking|thought)>[\s\S]*?<\/(?:think|thinking|thought)>\s*/gi, '')
-            // Срезаем протекшие шаги CoT, если модель вообще не поставила </think>
-            .replace(/(?:^|\n)\s*(?:#+\s*)?1[\.\–\-][\s\S]*?(?:#+\s*)?(?:4|7|8|9|10)[\.\–\-][^\n]*(?:\r?\n[\s\S]*?)?(?=<AFTERHOURS>)/i, '');
+            // Срезаем только явные англоязычные CoT-шаги в самом начале сообщения перед <AFTERHOURS>, не трогая обычный текст
+            .replace(/^\s*(?:#+\s*)?1\.\s*Input\s*&\s*Anchor[\s\S]*?(?=<AFTERHOURS>)/i, '');
+    }
+
+    function stripAfterHoursFromRawMessage(raw) {
+        const text = String(raw || '');
+        // Не вырезаем <AFTERHOURS> внутри <think>...</think>, удаляем только реальный блок в видимой части ответа
+        const thinkCloseRegex = /<\/(?:think|thinking|thought)>/gi;
+        let lastThinkEnd = 0;
+        let m;
+        while ((m = thinkCloseRegex.exec(text)) !== null) {
+            lastThinkEnd = m.index + m[0].length;
+        }
+
+        const head = text.slice(0, lastThinkEnd);
+        let tail = text.slice(lastThinkEnd);
+
+        // Удаляем закрытые блоки <AFTERHOURS>...</AFTERHOURS> и возможный незакрытый хвост при стриминге
+        tail = tail
+            .replace(/^\s*(?:#+\s*)?1\.\s*Input\s*&\s*Anchor[\s\S]*?(?=<AFTERHOURS>)/i, '')
+            .replace(/<AFTERHOURS>[\s\S]*?<\/AFTERHOURS>\s*/gi, '')
+            .replace(/<AFTERHOURS>[\s\S]*$/i, '');
+
+        return head + tail;
     }
 
     function extractRealAfterHours(cleanedText) {
-        // Берём только настоящий блок <AFTERHOURS>, внутри которого нет закрывающего </think> и который самый последний
         const allMatches = [...cleanedText.matchAll(/<AFTERHOURS>\s*([\s\S]*?)\s*<\/AFTERHOURS>/gi)];
         if (!allMatches.length) return null;
         const last = allMatches[allMatches.length - 1];
-        // Если внутри почему-то оказалось ещё одно открытие <AFTERHOURS> (из-за упоминания тега в тексте выше), берём контент после самого последнего <AFTERHOURS>
-        const inner = last[1].replace(/^[\s\S]*<AFTERHOURS>\s*/i, '');
-        return inner;
+        return last[1].replace(/^[\s\S]*<AFTERHOURS>\s*/i, '');
+    }
+
+    function removeRawAfterHoursFromDom(mesEl) {
+        // На случай если ST отрендерил сырой <AFTERHOURS> или <div class="ah-section"> напрямую в DOM
+        mesEl.querySelectorAll('afterhours').forEach(el => el.remove());
     }
 
     function processMessage(mesId) {
         const settings = getSettings();
         const ctx = SillyTavern.getContext();
         const id = Number(mesId);
-        if (isNaN(id) || !ctx.chat || !ctx.chat[id]) return;
+        if (Number.isNaN(id) || !ctx.chat || !ctx.chat[id]) return;
 
-        const rawMes = String(ctx.chat[id].mes || '');
-        const withoutThink = stripThinking(rawMes);
+        const msg = ctx.chat[id];
+        if (msg.is_user) return;
+
+        const rawMes = String(msg.mes || '');
+        const withoutThink = stripThinkingForExtraction(rawMes);
         const ahInner = extractRealAfterHours(withoutThink);
+        const hasStreamingOpenTag = ahInner === null && /<AFTERHOURS>/i.test(withoutThink);
+
         const mesEl = document.querySelector(`.mes[mesid="${id}"] .mes_text`);
         if (!mesEl) return;
 
-        // Если рендер выключен — мгновенно убираем инфоблок из сообщения, оставляя чистый текст поста
+        const existingRoot = mesEl.querySelector('.ah-root');
+        const wasRootOpen = existingRoot ? existingRoot.hasAttribute('open') : null;
+        const wasPrivOpen = existingRoot?.querySelector('.ah-private')?.hasAttribute('open') || false;
+
+        // Если рендер выключен — убираем карточку и оставляем чистый отформатированный пост (с сохранением <think> блока ST)
         if (!settings.enabled) {
-            const existingRoot = mesEl.querySelector('.ah-root');
             if (existingRoot) {
                 existingRoot.remove();
             }
-            if (ahInner !== null && typeof ctx.messageFormatting === 'function') {
-                const cleanProse = withoutThink.replace(/<AFTERHOURS>[\s\S]*?<\/AFTERHOURS>\s*/gi, '');
-                const msg = ctx.chat[id];
+            if ((ahInner !== null || hasStreamingOpenTag) && typeof ctx.messageFormatting === 'function') {
+                const cleanRaw = stripAfterHoursFromRawMessage(rawMes);
                 mesEl.innerHTML = ctx.messageFormatting(
-                    cleanProse,
+                    cleanRaw,
                     msg.name,
                     Boolean(msg.is_system),
                     Boolean(msg.is_user),
@@ -305,16 +401,29 @@ RULES
             return;
         }
 
-        if (ahInner === null) return;
+        // Пока идёт стриминг незакрытого <AFTERHOURS>, прячем сырой тег из видимого текста
+        if (ahInner === null) {
+            if (hasStreamingOpenTag && typeof ctx.messageFormatting === 'function') {
+                const cleanRaw = stripAfterHoursFromRawMessage(rawMes);
+                mesEl.innerHTML = ctx.messageFormatting(
+                    cleanRaw,
+                    msg.name,
+                    Boolean(msg.is_system),
+                    Boolean(msg.is_user),
+                    id
+                );
+            }
+            return;
+        }
 
         const isLatest = id === ctx.chat.length - 1;
-        const ahHtml = buildAfterHoursHtml(ahInner, settings.openLatest && isLatest);
+        const shouldOpenRoot = wasRootOpen !== null ? wasRootOpen : Boolean(settings.openLatest && isLatest);
+        const ahHtml = buildAfterHoursHtml(ahInner, shouldOpenRoot, wasPrivOpen);
 
         if (typeof ctx.messageFormatting === 'function') {
-            const cleanProse = withoutThink.replace(/<AFTERHOURS>[\s\S]*?<\/AFTERHOURS>\s*/gi, '');
-            const msg = ctx.chat[id];
+            const cleanRaw = stripAfterHoursFromRawMessage(rawMes);
             const formattedProse = ctx.messageFormatting(
-                cleanProse,
+                cleanRaw,
                 msg.name,
                 Boolean(msg.is_system),
                 Boolean(msg.is_user),
@@ -324,7 +433,7 @@ RULES
             return;
         }
 
-        const existingRoot = mesEl.querySelector('.ah-root');
+        removeRawAfterHoursFromDom(mesEl);
         if (existingRoot) {
             existingRoot.outerHTML = ahHtml;
             return;
@@ -350,15 +459,18 @@ RULES
         const settings = getSettings();
         if (settings.injectPrompt && settings.promptText.trim()) {
             const pos = Number(settings.promptPosition) === 1 ? 1 : 0; // 0 = IN_PROMPT, 1 = IN_CHAT
-            const depth = Number(settings.promptDepth) || 2;
+            const depth = parseDepth(settings.promptDepth, 2);
+            // Передаём role = 0 (SYSTEM), чтобы инжект работал предсказуемо в Chat Completion
             ctx.setExtensionPrompt(
                 PROMPT_KEY,
                 settings.promptText.trim(),
                 pos,
-                depth
+                depth,
+                false,
+                0
             );
         } else {
-            ctx.setExtensionPrompt(PROMPT_KEY, '', 0, 0);
+            ctx.setExtensionPrompt(PROMPT_KEY, '', 0, 0, false, 0);
         }
     }
 
@@ -389,8 +501,8 @@ RULES
                     <select id="ah_theme_select" class="text_pole" style="margin-top:4px;width:100%;">
                         <option value="moonlight" ${(settings.theme || 'moonlight') === 'moonlight' ? 'selected' : ''}>❄️ Moonlight (Лунный лёд)</option>
                         <option value="crimson" ${settings.theme === 'crimson' ? 'selected' : ''}>🍷 Crimson Noir (Тёмный рубин)</option>
-                        <option value="violet" ${settings.theme === 'violet' ? 'selected' : ''}>💜 Violet Afterglow (Ночной аметист)</option>
-                        <option value="amber" ${settings.theme === 'amber' ? 'selected' : ''}>🍂 Amber Warmth (Тёплый янтарь)</option>
+                        <option value="violet" ${settings.theme === 'violet' ? 'selected' : ''}>🔮 Violet Afterglow (Ночной аметист)</option>
+                        <option value="amber" ${settings.theme === 'amber' ? 'selected' : ''}>🥃 Amber Warmth (Тёплый янтарь)</option>
                         <option value="emerald" ${settings.theme === 'emerald' ? 'selected' : ''}>🌿 Emerald Mist (Изумрудный туман)</option>
                     </select>
                 </div>
@@ -408,9 +520,12 @@ RULES
                 </div>
                 <div id="ah_depth_wrap" style="margin-top:6px;display:${Number(settings.promptPosition) === 1 ? 'block' : 'none'};">
                     <small>Глубина (Depth): </small>
-                    <input id="ah_prompt_depth" class="text_pole" type="number" min="0" max="20" value="${settings.promptDepth}" style="width:70px;display:inline-block;">
+                    <input id="ah_prompt_depth" class="text_pole" type="number" min="0" max="20" value="${parseDepth(settings.promptDepth, 2)}" style="width:70px;display:inline-block;">
                 </div>
                 <textarea id="ah_prompt_text" class="text_pole" rows="6" style="margin-top:8px;width:100%;font-size:12px;">${escapeHtml(settings.promptText)}</textarea>
+                <div style="margin-top:6px;display:flex;justify-content:flex-end;">
+                    <div id="ah_reset_prompt" class="menu_button" style="width:auto;padding:4px 10px;font-size:11px;cursor:pointer;">Сбросить промпт по умолчанию (RU)</div>
+                </div>
             </div>
         </div>`;
 
@@ -439,19 +554,29 @@ RULES
             syncExtensionPrompt();
         });
         document.getElementById('ah_prompt_pos')?.addEventListener('change', (e) => {
-            settings.promptPosition = Number(e.target.value) || 0;
+            settings.promptPosition = Number(e.target.value) === 1 ? 1 : 0;
             const wrap = document.getElementById('ah_depth_wrap');
             if (wrap) wrap.style.display = settings.promptPosition === 1 ? 'block' : 'none';
             ctx.saveSettingsDebounced?.();
             syncExtensionPrompt();
         });
         document.getElementById('ah_prompt_depth')?.addEventListener('change', (e) => {
-            settings.promptDepth = Number(e.target.value) || 2;
+            const d = parseDepth(e.target.value, 2);
+            e.target.value = String(d);
+            settings.promptDepth = d;
             ctx.saveSettingsDebounced?.();
             syncExtensionPrompt();
         });
         document.getElementById('ah_prompt_text')?.addEventListener('input', (e) => {
             settings.promptText = e.target.value;
+            ctx.saveSettingsDebounced?.();
+            syncExtensionPrompt();
+        });
+        document.getElementById('ah_reset_prompt')?.addEventListener('click', () => {
+            settings.promptText = DEFAULT_PROMPT;
+            settings.promptVersion = PROMPT_VERSION;
+            const ta = document.getElementById('ah_prompt_text');
+            if (ta) ta.value = DEFAULT_PROMPT;
             ctx.saveSettingsDebounced?.();
             syncExtensionPrompt();
         });
@@ -465,13 +590,23 @@ RULES
         syncExtensionPrompt();
         setTimeout(processAllMessages, 500);
 
-        eventSource.on(event_types.CHARACTER_MESSAGE_RENDERED, (id) => processMessage(id));
-        eventSource.on(event_types.USER_MESSAGE_RENDERED, (id) => processMessage(id));
-        eventSource.on(event_types.MESSAGE_UPDATED, (id) => processMessage(id));
-        eventSource.on(event_types.MESSAGE_SWIPED, (id) => processMessage(id));
-        eventSource.on(event_types.CHAT_CHANGED, () => {
-            syncExtensionPrompt();
-            setTimeout(processAllMessages, 150);
-        });
+        if (event_types.CHARACTER_MESSAGE_RENDERED) {
+            eventSource.on(event_types.CHARACTER_MESSAGE_RENDERED, (id) => processMessage(id));
+        }
+        if (event_types.USER_MESSAGE_RENDERED) {
+            eventSource.on(event_types.USER_MESSAGE_RENDERED, (id) => processMessage(id));
+        }
+        if (event_types.MESSAGE_UPDATED) {
+            eventSource.on(event_types.MESSAGE_UPDATED, (id) => processMessage(id));
+        }
+        if (event_types.MESSAGE_SWIPED) {
+            eventSource.on(event_types.MESSAGE_SWIPED, (id) => processMessage(id));
+        }
+        if (event_types.CHAT_CHANGED) {
+            eventSource.on(event_types.CHAT_CHANGED, () => {
+                syncExtensionPrompt();
+                setTimeout(processAllMessages, 150);
+            });
+        }
     });
 })();
